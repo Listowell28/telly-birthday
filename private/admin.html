@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Telly's Birthday Admin 🎛️</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #94a3b8; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; }
+  .dot.online { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+  .dot.offline { background: #ef4444; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+  .stat .label { font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+  .stat .value { font-size: 2rem; font-weight: 800; color: #fbbf24; margin-top: 4px; }
+  .stat.wishes .value { color: #a78bfa; }
+  .stat.gifts .value { color: #34d399; }
+
+  .section-title { font-size: 1.1rem; margin: 24px 0 12px; color: #cbd5e1; }
+
+  .wish-list { display: grid; gap: 12px; }
+  .wish {
+    background: #1e293b; border: 1px solid #334155; border-left: 4px solid #a78bfa;
+    border-radius: 10px; padding: 16px 20px; animation: slideIn 0.4s ease;
+  }
+  .wish.new { border-left-color: #fbbf24; box-shadow: 0 0 24px rgba(251, 191, 36, 0.2); }
+  .wish .msg { font-size: 1rem; line-height: 1.5; margin-bottom: 8px; word-break: break-word; }
+  .wish .sender { color: #fbbf24; font-weight: 700; }
+  .wish .time { font-size: 0.8rem; color: #64748b; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+  .empty { text-align: center; padding: 40px 20px; color: #64748b; font-size: 0.95rem; }
+
+  .toast {
+    position: fixed; top: 20px; right: 20px;
+    background: linear-gradient(90deg, #f472b6, #a78bfa);
+    color: white; padding: 16px 24px; border-radius: 12px; font-weight: 600;
+    box-shadow: 0 12px 32px rgba(244,114,182,0.5); transform: translateX(150%);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 100;
+  }
+  .toast.show { transform: translateX(0); }
+
+  .clear-btn, .logout-btn {
+    padding: 8px 16px; border-radius: 8px; border: 1px solid #334155;
+    background: transparent; color: #94a3b8; font-size: 0.85rem; cursor: pointer;
+  }
+  .clear-btn:hover { background: #7f1d1d; color: #fecaca; border-color: #7f1d1d; }
+  .logout-btn:hover { background: #312e81; color: #c7d2fe; border-color: #312e81; }
+
+  @media (max-width: 600px) {
+    header { flex-direction: column; align-items: flex-start; }
+    header > div { width: 100%; justify-content: space-between; }
+    .stats { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎂 Telly's Birthday — Live Admin</h1>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+    <button class="clear-btn" id="clearBtn">Clear All</button>
+    <button class="logout-btn" id="logoutBtn">Logout</button>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="statusText">Connecting...</span>
+    </div>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat">
+    <div class="label">👆 Link Taps</div>
+    <div class="value" id="linkTapsCount">0</div>
+  </div>
+  <div class="stat wishes">
+    <div class="label">💜 Total Wishes</div>
+    <div class="value" id="wishesCount">0</div>
+  </div>
+  <div class="stat gifts">
+    <div class="label">🎁 Gift Button Taps</div>
+    <div class="value" id="giftClicksCount">0</div>
+  </div>
+</div>
+
+<h2 class="section-title">💬 Live Wishes</h2>
+<div class="wish-list" id="wishList">
+  <div class="empty" id="empty">Waiting for wishes... 💜</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const wishList = document.getElementById("wishList");
+  const empty = document.getElementById("empty");
+  const linkTapsCount = document.getElementById("linkTapsCount");
+  const wishesCount = document.getElementById("wishesCount");
+  const giftClicksCount = document.getElementById("giftClicksCount");
+  const dot = document.getElementById("dot");
+  const statusText = document.getElementById("statusText");
+  const toast = document.getElementById("toast");
+  const clearBtn = document.getElementById("clearBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
+
+  function timeAgo(iso) {
+    const diff = Math.floor((Date.now() - new Date(iso)) / 1000);
+    if (diff < 5) return "just now";
+    if (diff < 60) return diff + "s ago";
+    if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+    return Math.floor(diff / 3600) + "h ago";
+  }
+
+  function escapeHtml(s) {
+    return (s || "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function addWish(wish, isNew = false) {
+    empty.style.display = "none";
+    const el = document.createElement("div");
+    el.className = "wish" + (isNew ? " new" : "");
+    el.innerHTML = `
+      <div class="msg"><span class="sender">${escapeHtml(wish.name || "Anonymous")}</span>: ${escapeHtml(wish.message)}</div>
+      <div class="time">${timeAgo(wish.created_at)}</div>
+    `;
+    wishList.prepend(el);
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 3500);
+  }
+
+  let es;
+  function connect() {
+    es = new EventSource("/api/admin/stream");
+
+    es.onopen = () => {
+      dot.classList.add("online"); dot.classList.remove("offline");
+      statusText.textContent = "Live — tracking taps & wishes";
+    };
+
+    es.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === "init") {
+        linkTapsCount.textContent = data.stats.linkTaps || 0;
+        giftClicksCount.textContent = data.stats.giftClicks || 0;
+        wishesCount.textContent = (data.wishes || []).length;
+        wishList.innerHTML = "";
+        if (!data.wishes || data.wishes.length === 0) {
+          wishList.innerHTML = '<div class="empty">Waiting for wishes... 💜</div>';
+        } else {
+          data.wishes.slice().reverse().forEach(w => addWish(w));
+        }
+      }
+
+      if (data.type === "visit") {
+        linkTapsCount.textContent = data.totalLinkTaps;
+        showToast("👆 Someone just tapped your link!");
+      }
+
+      if (data.type === "gift_click") {
+        giftClicksCount.textContent = data.totalGiftClicks;
+        showToast(`🎁 ${data.name} tapped Send a Gift!`);
+      }
+
+      if (data.type === "wish") {
+        addWish(data.wish, true);
+        wishesCount.textContent = parseInt(wishesCount.textContent, 10) + 1;
+        showToast(`💜 New wish from ${data.wish.name}!`);
+      }
+    };
+
+    es.onerror = () => {
+      dot.classList.remove("online"); dot.classList.add("offline");
+      statusText.textContent = "Reconnecting...";
+      es.close();
+      setTimeout(connect, 3000);
+    };
+  }
+  connect();
+
+  clearBtn.addEventListener("click", async () => {
+    if (!confirm("Clear all wishes and stats?")) return;
+    await fetch("/api/admin/wishes", { method: "DELETE" });
+  });
+
+  logoutBtn.addEventListener("click", async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    window.location.href = "/admin-login.html";
+  });
+</script>
+</body>
+</html>
